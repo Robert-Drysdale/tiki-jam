@@ -276,6 +276,8 @@ Think every `botReaction` = 0.18 s (±30%), steer every physics step. Roles each
 - **Online control lag (untested with friends yet).** Other players' moves go to the host and back: about one round trip plus ~100 ms of smoothing. If it feels bad, add client-side prediction for your own player only. *Waiting on a real session.*
 - **The host must keep their tab visible.** Browsers pause hidden / minimised tabs, which would freeze the match for everyone. Clients can alt-tab (they just stop sending input).
 - **Strict home or work networks may block the peer-to-peer connection.** PeerJS uses a public STUN server only. If a friend can't join, a TURN relay would be needed (free tiers exist).
+- **A VPN on either side can also block the connection** (confirmed 2026-12-08: a phone with a VPN on could not join until it was turned off, same Wi-Fi as the host). Tell friends to turn VPNs off.
+- **No touch controls.** A phone can join a lobby and watch the match, but cannot play (keyboard / mouse / gamepad only).
 - The public PeerJS broker is free and best-effort; fine for friends.
 
 - **Steals are near-instant vs bots.** Median hoop hold ~0.6 s; all-bot matches rarely reach a win in 10 min. Candidate fixes: hold-to-steal, steal delay after a score, or smaller `stealRadius`. The 2.6 m radius and steal assist (2026-12-08) make steals easier, but the score blast (2026-12-08) pushes the median hold up from 0.15 s to 1.4 s. *Waiting on playtest.*
