@@ -26,6 +26,7 @@ function openPeer(Peer, id) {
 export function friendlyError(e) {
   const t = e && e.type;
   if (t === 'peer-unavailable') return 'No lobby with that code. Check it and try again.';
+  if (t === 'connect-timeout') return 'Found the lobby but could not connect to the host. Your network may be blocking direct connections: try the same Wi-Fi as the host, or turn mobile data off/on.';
   if (t === 'timeout') return 'Could not reach the matchmaking service. Check your connection and try again.';
   if (t === 'network' || t === 'server-error' || t === 'socket-error') return 'Could not reach the matchmaking service. Try again in a moment.';
   return 'Could not connect: ' + ((e && (e.message || e.type)) || 'unknown error');
@@ -64,7 +65,8 @@ export async function joinRoom(code, h) {
   const peer = await openPeer(Peer, null);
   const conn = peer.connect(PREFIX + code.toUpperCase(), { reliable: true, serialization: 'json' });
   await new Promise((resolve, reject) => {
-    const to = setTimeout(() => reject(Object.assign(new Error('timeout'), { type: 'peer-unavailable' })), TIMEOUT_MS);
+    // The broker knew the lobby (otherwise it would have said peer-unavailable) but the two browsers couldn't link up.
+    const to = setTimeout(() => reject(Object.assign(new Error('connect-timeout'), { type: 'connect-timeout' })), TIMEOUT_MS);
     const fail = (e) => { clearTimeout(to); reject(e); };
     conn.on('open', () => { clearTimeout(to); resolve(); });
     conn.on('error', fail);
