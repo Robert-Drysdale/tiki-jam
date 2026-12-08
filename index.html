@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiki Jam</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Knewave&family=Permanent+Marker&family=Sedgwick+Ave+Display&display=block">
+<style>
+  :root { --blue: #3b82f6; --orange: #f97316; --ink: #f8fafc; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2a2f38; font-family: system-ui, -apple-system, Segoe UI, sans-serif; color: var(--ink); }
+  #c { display: block; width: 100vw; height: 100vh; }
+  .hud { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); width: min(560px, 90vw); text-align: center; pointer-events: none; }
+  .bar { position: relative; height: 22px; border-radius: 11px; background: var(--orange); overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.4); border: 2px solid rgba(255,255,255,.85); }
+  #fill-blue { position: absolute; inset: 0 auto 0 0; width: 50%; background: var(--blue); transition: width .08s linear; }
+  .mid { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 2px; background: rgba(255,255,255,.7); }
+  .row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; font-weight: 800; font-size: 14px; margin-top: 4px; text-shadow: 0 1px 3px #000; }
+  .row .b { color: #93c5fd; text-align: left; } .row .o { color: #fdba74; text-align: right; }
+  #wins { color: #fff; opacity: .8; }
+  .status { margin-top: 4px; font-weight: 700; font-size: 15px; text-shadow: 0 1px 3px #000; }
+  .status.t0 { color: #93c5fd; animation: pulse .5s infinite alternate; }
+  .status.t1 { color: #fdba74; animation: pulse .5s infinite alternate; }
+  @keyframes pulse { to { transform: scale(1.08); } }
+  #joinhint { margin-top: 10px; display: inline-block; padding: 6px 14px; border-radius: 999px; background: rgba(250,204,21,.95); color: #111827; font-weight: 800; font-size: 14px; animation: pulse .7s infinite alternate; }
+  #toasts { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; }
+  .toast { background: rgba(17,24,39,.85); border-left: 4px solid #fff; padding: 6px 12px; border-radius: 6px; font-weight: 700; font-size: 14px; animation: fade 1.8s forwards; }
+  @keyframes fade { 0% { opacity: 0; transform: translateY(-6px); } 10%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+  .win { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; font-size: clamp(40px, 9vw, 110px); font-weight: 900; letter-spacing: 2px; pointer-events: none; text-shadow: 0 6px 24px rgba(0,0,0,.6); }
+  .win.show { display: flex; animation: pop .35s cubic-bezier(.2,1.6,.4,1); }
+  .win.t0 { color: var(--blue); } .win.t1 { color: var(--orange); }
+  @keyframes pop { from { transform: scale(.4); opacity: 0; } }
+  #paused { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); font-size: 40px; font-weight: 900; display: none; text-shadow: 0 2px 10px #000; }
+  /* Controls: rigid boxes stacked in the bottom-left corner, Kenney Input Prompts icons (CC0), same heavy system font as the top bar */
+  #help { position: fixed; left: 12px; bottom: 12px; pointer-events: none; }
+  #cards { display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: 200px; }
+  .box { background: rgba(17,24,39,.92); border: 1px solid rgba(255,255,255,.08); border-left: 4px solid #94a3b8; border-radius: 4px; padding: 8px 10px; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+  .box.t0 { border-left-color: var(--blue); } .box.t1 { border-left-color: var(--orange); }
+  .box.sys, .box.join { border-left-color: rgba(255,255,255,.25); }
+  .box.join { border-left-color: #facc15; }
+  .head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .who { font: 800 13px system-ui, -apple-system, Segoe UI, sans-serif; color: #fff; padding: 2px 7px; border-radius: 3px; background: #94a3b8; }
+  .box.t0 .who { background: var(--blue); } .box.t1 .who { background: var(--orange); }
+  .dev { font: 700 11px system-ui, sans-serif; letter-spacing: .6px; text-transform: uppercase; color: #9ca3af; }
+  .grid { display: grid; grid-template-columns: 72px 1fr; align-items: center; row-gap: 2px; }
+  .ico { display: flex; align-items: center; justify-content: center; height: 30px; }
+  .ico img { width: 30px; height: 30px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.8)); }
+  .ico img.sm { width: 20px; height: 20px; margin: 0 -2px; }
+  .w { font: 800 13px system-ui, -apple-system, Segoe UI, sans-serif; letter-spacing: .3px; color: #fff; text-transform: uppercase; text-shadow: 0 1px 3px #000; padding-left: 4px; }
+  .box.sys .grid { grid-template-columns: 32px 1fr 32px 1fr; }
+  .box.sys .ico img { width: 26px; height: 26px; }
+  .box.sys .w { font-size: 11.5px; color: #d1d5db; }
+  .box.join .dev { color: #facc15; }
+  #help-btn { pointer-events: auto; border: 0; padding: 4px 10px 4px 4px; cursor: pointer; display: none; align-items: center; background: rgba(17,24,39,.92); border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+  #help-btn img { width: 26px; height: 26px; }
+  #help.min #cards { display: none; }
+  #help.min #help-btn { display: inline-flex; }
+  #joinhint img { width: 28px; height: 28px; vertical-align: middle; margin: -6px 4px -4px -6px; }
+  .lil-gui.root { --width: 300px; }
+  #goal { margin-top: 2px; font-weight: 800; font-size: 11px; letter-spacing: 1.2px; color: #9ca3af; text-shadow: 0 1px 3px #000; }
+
+  /* ---- Menus (title, lobby, results): same rigid boxes + heavy system font as the controls ---- */
+  #menu { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 10; overflow: auto; }
+  #menu.show { display: flex; }
+  #menu.dim { background: rgba(20,24,31,.86); backdrop-filter: blur(3px); }
+  body.in-menu .hud, body.in-menu #help, body.in-menu #win { display: none !important; }
+  .m-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 20px; width: min(560px, 94vw); box-sizing: border-box; }
+  .m-wrap.wide { width: min(760px, 96vw); }
+  .m-title { font: 900 clamp(44px, 9vw, 84px) system-ui, -apple-system, Segoe UI, sans-serif; letter-spacing: 3px; text-transform: uppercase; line-height: 1; text-shadow: 0 4px 0 #000, 0 8px 18px rgba(0,0,0,.5); }
+  .m-title .a { color: var(--orange); } .m-title .b { color: var(--blue); }
+  .m-sub { font: 800 12px system-ui, sans-serif; letter-spacing: 3px; color: #9ca3af; text-transform: uppercase; margin-top: -6px; }
+  .m-box { width: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 14px; }
+  .m-label { font: 700 11px system-ui, sans-serif; letter-spacing: .6px; text-transform: uppercase; color: #9ca3af; }
+  .m-field { background: #0b1220; color: #fff; border: 1px solid rgba(255,255,255,.18); border-radius: 4px; padding: 10px 12px; font: 800 16px system-ui, sans-serif; letter-spacing: .5px; outline: none; min-width: 0; box-sizing: border-box; }
+  .m-field:focus { border-color: #facc15; }
+  .m-field.code { text-transform: uppercase; letter-spacing: 6px; text-align: center; width: 130px; }
+  .m-row { display: flex; gap: 8px; align-items: stretch; }
+  .m-row .m-field { flex: 1; } .m-row .m-field.code { flex: 0 0 130px; }
+  .m-btn { appearance: none; border: 1px solid rgba(255,255,255,.14); border-bottom-width: 3px; background: #1f2937; color: #fff; border-radius: 4px; padding: 10px 16px; font: 800 14px system-ui, sans-serif; letter-spacing: .6px; text-transform: uppercase; cursor: pointer; text-shadow: 0 1px 3px #000; }
+  .m-btn:hover:not(:disabled) { background: #2b3a52; }
+  .m-btn:active:not(:disabled) { transform: translateY(1px); border-bottom-width: 2px; }
+  .m-btn.primary { background: #facc15; color: #111827; border-color: #a16207; text-shadow: none; }
+  .m-btn.primary:hover:not(:disabled) { background: #fde047; }
+  .m-btn.ghost { background: transparent; }
+  .m-btn:disabled { opacity: .4; cursor: not-allowed; }
+  .m-msg { min-height: 16px; font: 700 13px system-ui, sans-serif; color: #fca5a5; text-align: center; }
+  .m-msg.ok { color: #86efac; }
+  .m-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; flex-wrap: wrap; }
+  .m-code { font: 900 clamp(34px, 7vw, 56px) system-ui, sans-serif; letter-spacing: 8px; text-shadow: 0 3px 0 #000; }
+  .m-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+  .m-team { display: flex; flex-direction: column; gap: 6px; min-height: 120px; }
+  .m-team .head { justify-content: space-between; }
+  .m-chip { display: flex; align-items: center; gap: 8px; background: #0b1220; border: 1px solid rgba(255,255,255,.1); border-radius: 4px; padding: 8px 10px; font: 800 14px system-ui, sans-serif; letter-spacing: .4px; text-shadow: 0 1px 3px #000; min-height: 20px; }
+  .m-chip.you { border-color: rgba(250,204,21,.7); }
+  .m-chip.movable { cursor: pointer; } .m-chip.movable:hover { background: #17233a; }
+  .m-chip.bot { color: #94a3b8; font-weight: 700; } .m-chip.empty { color: #475569; font-weight: 700; border-style: dashed; }
+  .m-chip .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tag { font: 800 10px system-ui, sans-serif; letter-spacing: .8px; padding: 2px 6px; border-radius: 3px; background: #374151; color: #e5e7eb; }
+  .tag.host { background: #facc15; color: #111827; } .tag.rdy { background: #16a34a; color: #fff; } .tag.wait { background: #374151; color: #9ca3af; }
+  .m-set { display: grid; grid-template-columns: 130px 1fr; gap: 8px 10px; align-items: center; }
+  .m-seg { display: flex; gap: 4px; }
+  .m-seg button { flex: 1; appearance: none; border: 1px solid rgba(255,255,255,.14); background: #0b1220; color: #cbd5e1; border-radius: 4px; padding: 7px 6px; font: 800 12.5px system-ui, sans-serif; letter-spacing: .5px; text-transform: uppercase; cursor: pointer; }
+  .m-seg button.on { background: #facc15; color: #111827; border-color: #a16207; }
+  .m-seg button:disabled { cursor: default; } .m-seg button:disabled:not(.on) { opacity: .55; }
+  .m-actions { display: flex; gap: 8px; width: 100%; flex-wrap: wrap; } .m-actions .m-btn { flex: 1; }
+  .m-hint { font: 700 12px system-ui, sans-serif; color: #9ca3af; text-align: center; width: 100%; }
+  .m-result { text-align: center; padding: 18px; align-items: center; }
+  .m-result .big { font: 900 clamp(30px, 6vw, 54px) system-ui, sans-serif; letter-spacing: 2px; text-shadow: 0 4px 0 #000; }
+  .m-result .score { font: 900 28px system-ui, sans-serif; color: #fff; }
+  #menu.lite { background: none; pointer-events: none; align-items: flex-end; padding-bottom: 8vh; } #menu.lite .m-wrap { pointer-events: auto; }
+  @media (max-width: 560px) { .m-teams { grid-template-columns: 1fr; } .m-set { grid-template-columns: 1fr; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "lil-gui": "https://cdn.jsdelivr.net/npm/lil-gui@0.19.2/dist/lil-gui.esm.min.js",
+  "peerjs": "https://esm.sh/peerjs@1.5.4"
+} }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud">
+  <div class="bar"><div id="fill-blue"></div><div class="mid"></div></div>
+  <div class="row"><span class="b">BLUE <span id="pct-blue">0%</span></span><span id="wins">0 - 0</span><span class="o"><span id="pct-orange">0%</span> ORANGE</span></div>
+  <div id="status" class="status">Loose ball</div>
+  <div id="goal"></div>
+  <div id="joinhint"><img src="assets/prompts/xbox_button_color_a.png" alt="">Press any button on your controller to play</div>
+  <div id="toasts"></div>
+</div>
+<div id="win" class="win"></div>
+<div id="menu"></div>
+<div id="paused">PAUSED</div>
+<div id="help">
+  <button id="help-btn" tabindex="-1" title="Show controls (H)"><img src="assets/prompts/keyboard_h.png" alt="H"><span class="w">Controls</span></button>
+  <div id="cards"></div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

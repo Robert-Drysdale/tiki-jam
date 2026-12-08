@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiki Jam - basket before vs now</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2a2f38; font-family: system-ui, -apple-system, Segoe UI, sans-serif; color: #f8fafc; }
+  #c { display: block; width: 100vw; height: 100vh; }
+  .label { position: fixed; top: 14px; width: 50vw; text-align: center; pointer-events: none; }
+  .label h2 { margin: 0; font-size: 22px; letter-spacing: 1px; text-shadow: 0 2px 6px #000; }
+  .label p { margin: 4px auto 0; font-size: 13px; color: #cbd5e1; max-width: 420px; line-height: 1.35; text-shadow: 0 1px 3px #000; }
+  #lb { left: 0; } #rb { right: 0; }
+  .divider { position: fixed; top: 0; bottom: 0; left: 50%; width: 2px; background: rgba(255,255,255,.25); }
+  #bar { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center;
+    background: rgba(17,24,39,.9); padding: 8px 12px; border-radius: 12px; font-size: 13px; flex-wrap: wrap; justify-content: center; }
+  #bar button { border: 0; border-radius: 8px; padding: 6px 10px; font: 700 12.5px system-ui, sans-serif; background: rgba(255,255,255,.1); color: #e5e7eb; cursor: pointer; }
+  #bar button.on { background: #3b82f6; color: #fff; }
+  #bar .sep { width: 1px; height: 20px; background: rgba(255,255,255,.2); }
+  #stats { min-width: 300px; font-variant-numeric: tabular-nums; color: #cbd5e1; }
+  #tune { position: fixed; right: 14px; top: 50%; transform: translateY(-50%); width: 230px; background: rgba(17,24,39,.92);
+    border-radius: 12px; padding: 12px 14px; font-size: 13px; }
+  #tune h3 { margin: 0 0 8px; font-size: 13px; letter-spacing: .5px; color: #93c5fd; }
+  #tune label { display: block; margin: 10px 0 2px; color: #e5e7eb; }
+  #tune label b { float: right; font-variant-numeric: tabular-nums; color: #fff; }
+  #tune input { width: 100%; accent-color: #3b82f6; }
+  #tune small { display: block; color: #94a3b8; line-height: 1.3; }
+  #tune button { margin-top: 10px; border: 0; border-radius: 8px; padding: 6px 10px; font: 700 12px system-ui, sans-serif; background: rgba(255,255,255,.1); color: #e5e7eb; cursor: pointer; }
+  #tune code { display: block; margin-top: 10px; padding: 6px 8px; background: rgba(0,0,0,.35); border-radius: 6px; font-size: 12px; color: #fde68a; user-select: all; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="divider"></div>
+<div class="label" id="lb"><h2>BEFORE</h2><p>The accidental flicker: pulse = sin(t × 10 × ramp). Each ember was its own draw call.</p></div>
+<div class="label" id="rb"><h2>NOW</h2><p>Stable pulse with a big deliberate flicker that grows the longer the hoop is held. All embers are one draw call.</p></div>
+<div id="tune">
+  <h3>NOW BEAM TUNING</h3>
+  <label>Max brightness <b id="v-beamMax"></b></label>
+  <input type="range" id="beamMax" min="0.05" max="1" step="0.01">
+  <small>The brightest the beam ever gets. Never exceeded.</small>
+  <label>Dim amount <b id="v-beamDim"></b></label>
+  <input type="range" id="beamDim" min="0" max="1" step="0.01">
+  <small>How far it dims below max. 0 = steady, 1 = fully dark dips.</small>
+  <label>Flicker speed <b id="v-beamFlickerSpeed"></b></label>
+  <input type="range" id="beamFlickerSpeed" min="0" max="3" step="0.05">
+  <small>1 = current. 0 = frozen (only the slow pulse).</small>
+  <button id="tdef">Reset to defaults</button>
+  <code id="tout"></code>
+</div>
+<div id="bar">
+  <span>Time played (affects BEFORE only):</span>
+  <button data-up="60">1 min</button><button data-up="300" class="on">5 min</button><button data-up="1200">20 min</button>
+  <span class="sep"></span>
+  <button data-team="0" class="on">Blue</button><button data-team="1">Orange</button>
+  <span class="sep"></span>
+  <button id="restart">Restart hold</button>
+  <span class="sep"></span>
+  <span id="stats"></span>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { config as C, DEFAULTS } from './src/config.js';
+import { buildArena, updateHoopVisual, TEAM_COLORS } from './src/arena.js';
+import { FX } from './src/fx.js';
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.localClippingEnabled = true;
+renderer.setScissorTest(true);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x2a2f38);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f99, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(8, 20, 6); sun.castShadow = true;
+const S = C.arenaSize / 2 + 2;
+Object.assign(sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 50 });
+sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005;
+scene.add(sun);
+
+const { hoops } = buildArena(scene);
+// Left and right corner hoops (same angle to the iso camera, so they look alike)
+const hOld = hoops[3], hNew = hoops[1];
+
+// --- The BEFORE hoop update, exactly as it was (pulse from raw time x ramp, per-mesh embers) ---
+const oldEmbers = [];
+const emberGeo = new THREE.BoxGeometry(0.12, 0.12, 0.12);
+const emberMats = new Map();
+function oldEmber(x, y, z, color) {
+  let mat = emberMats.get(color);
+  if (!mat) { mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }); emberMats.set(color, mat); }
+  const m = new THREE.Mesh(emberGeo, mat);
+  m.position.set(x, y, z);
+  scene.add(m);
+  oldEmbers.push({ m, v: new THREE.Vector3((Math.random() - 0.5) * 0.4, 2.2 + Math.random() * 1.5, (Math.random() - 0.5) * 0.4), life: 0.7 + Math.random() * 0.4 });
+}
+function stepOldEmbers(dt) {
+  for (let i = oldEmbers.length - 1; i >= 0; i--) {
+    const p = oldEmbers[i]; p.life -= dt;
+    p.m.position.addScaledVector(p.v, dt);
+    p.m.scale.setScalar(Math.max(0.01, Math.min(1, p.life * 1.5)));
+    if (p.life <= 0) { scene.remove(p.m); oldEmbers.splice(i, 1); }
+  }
+}
+function oldUpdateHoopVisual(h, t, dt) {
+  const holding = h.holding !== null;
+  const col = holding ? TEAM_COLORS[h.holding] : 0x000000;
+  h.rimMat.emissive.setHex(col);
+  const ramp = holding ? Math.min(C.chargeRampMax, 1 + C.chargeRamp * h.holdTime) : 1;
+  const pulse = holding ? 0.5 + Math.sin(t * 10 * ramp) * 0.5 : 0;
+  h.rimMat.emissiveIntensity = holding ? 0.6 + pulse * 0.8 : 0;
+  h.net.material.color.setHex(holding ? col : 0xffffff);
+  h.net.material.opacity = holding ? 0.95 : 0.6;
+  h.net.rotation.y += holding ? dt * 2 : 0;
+  h.ring.material.color.setHex(holding ? col : 0xffffff);
+  h.ring.material.opacity = holding ? 0.9 : 0.12;
+  h.zone.material.color.setHex(holding ? col : 0xffffff);
+  h.zone.material.opacity = holding ? 0.22 + pulse * 0.12 : 0;
+  h.beam.visible = holding;
+  if (holding) {
+    h.beam.material.color.setHex(col);
+    h.beam.material.opacity = 0.35 + pulse * 0.25;
+    h.emberT -= dt;
+    if (h.emberT <= 0) {
+      h.emberT = 0.05 / Math.min(2, ramp);
+      const a = Math.random() * Math.PI * 2, r = C.rimRadius * (0.3 + Math.random() * 0.7);
+      oldEmber(h.pos.x + Math.cos(a) * r, 0.1, h.pos.z + Math.sin(a) * r, col);
+    }
+  }
+}
+
+// --- NOW: the live game code ---
+const fx = new FX(scene);
+const dummyCam = new THREE.PerspectiveCamera(), dummyBase = new THREE.Vector3();
+
+// --- Cameras: same iso angle as the game, each framing its hoop ---
+const ISO = new THREE.Vector3(30, 27, 30).normalize().multiplyScalar(40);
+function makeCam(h) {
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+  const target = new THREE.Vector3(h.pos.x, 1.6, h.pos.z);
+  cam.position.copy(target).add(ISO); cam.lookAt(target);
+  return cam;
+}
+const camOld = makeCam(hOld), camNew = makeCam(hNew);
+// Pan the NOW camera right so its hoop sits left of the tuning panel
+camNew.position.add(new THREE.Vector3(1, 0, 0).applyQuaternion(camNew.quaternion).multiplyScalar(1.7));
+function resize() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  const aspect = (innerWidth / 2) / innerHeight, V = 9;
+  for (const cam of [camOld, camNew]) {
+    cam.left = -V * aspect / 2; cam.right = V * aspect / 2; cam.top = V / 2; cam.bottom = -V / 2;
+    cam.updateProjectionMatrix();
+  }
+}
+addEventListener('resize', resize); resize();
+
+// --- Controls ---
+let uptime = 300, team = 0, holdTime = 0;
+const start = () => { holdTime = 0; for (const h of [hOld, hNew]) { h.holding = team; h.holdTime = 0; h.emberT = 0; } };
+document.querySelectorAll('[data-up]').forEach((b) => b.onclick = () => {
+  uptime = +b.dataset.up; document.querySelectorAll('[data-up]').forEach((x) => x.classList.toggle('on', x === b)); start();
+});
+document.querySelectorAll('[data-team]').forEach((b) => b.onclick = () => {
+  team = +b.dataset.team; document.querySelectorAll('[data-team]').forEach((x) => x.classList.toggle('on', x === b)); start();
+});
+document.getElementById('restart').onclick = start;
+
+// Beam tuning sliders (write straight into the live config the NOW hoop reads every frame)
+const TUNE = ['beamMax', 'beamDim', 'beamFlickerSpeed'];
+const tout = document.getElementById('tout');
+const showTune = () => {
+  for (const k of TUNE) { document.getElementById(k).value = C[k]; document.getElementById('v-' + k).textContent = (+C[k]).toFixed(2); }
+  tout.textContent = TUNE.map((k) => `${k}: ${(+C[k]).toFixed(2)}`).join('\n');
+};
+for (const k of TUNE) document.getElementById(k).oninput = (e) => { C[k] = +e.target.value; showTune(); };
+document.getElementById('tdef').onclick = () => { for (const k of TUNE) C[k] = DEFAULTS[k]; showTune(); };
+tout.style.whiteSpace = 'pre';
+showTune();
+
+start();
+
+// --- Loop: hold both hoops for 25 s (the ramp maxes out at ~19 s), then restart ---
+const stats = document.getElementById('stats');
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  holdTime += dt;
+  if (holdTime > 25) start();
+  for (const h of [hOld, hNew]) h.holdTime = holdTime;
+  const t = now / 1000;
+  oldUpdateHoopVisual(hOld, t + uptime, dt);   // BEFORE: as if the page had been open this long
+  updateHoopVisual(hNew, t, dt, fx);            // NOW: the real game function
+  stepOldEmbers(dt);
+  fx.update(dt, dummyCam, dummyBase);
+  const ramp = Math.min(C.chargeRampMax, 1 + C.chargeRamp * holdTime);
+  stats.textContent = `Hold ${holdTime.toFixed(1)} s · ramp ${ramp.toFixed(2)}x${ramp >= C.chargeRampMax ? ' (max)' : ''} · embers: before ${oldEmbers.length} draw calls, now 1`;
+
+  const w = innerWidth, hgt = innerHeight;
+  renderer.setViewport(0, 0, w / 2, hgt); renderer.setScissor(0, 0, w / 2, hgt); renderer.render(scene, camOld);
+  renderer.setViewport(w / 2, 0, w / 2, hgt); renderer.setScissor(w / 2, 0, w / 2, hgt); renderer.render(scene, camNew);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
