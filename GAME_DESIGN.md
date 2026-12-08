@@ -12,7 +12,7 @@ Default values are shown in `code` (key name in `src/config.js` / F1 tuning pane
 - A hoop holding a team's ball drags a shared meter toward that team. Fill it to your side to win.
 - Opponents take it back by stealing the ball out of the hoop.
 - Feel target: *Stick Fight*: weighty, deterministic, maths-driven physics (custom, no physics engine) so it ports 1:1 to Unreal later.
-- Platform now: browser prototype (Three.js). **Online 2v2 for friends** through a lobby code (section 14), plus offline practice vs bots. Bots fill empty slots.
+- Platform now: browser prototype (Three.js), hosted on GitHub Pages (https://robert-drysdale.github.io/tiki-jam/). **Online 2v2 for friends** through a lobby code (section 14), plus offline practice vs bots. Bots fill empty slots.
 
 ## 2. Match and win rules
 
@@ -428,6 +428,7 @@ Kept so ideas aren't re-tried by accident.
 | 2026-12-08 | **Fewer shadows:** the ball no longer casts a slanted sun shadow (it showed two shadows with the blob); the straight-down blob is its only shadow now. Hoop rims no longer cast shadows. |
 | 2026-12-08 | **Steal zone shown as a darker grey area:** the idle steal zone is now a slightly darker grey patch covering the whole steal radius (was a faint white outline). Held hoops unchanged: team-colour edge and pulsing fill. Steal radius itself unchanged (2.6 m). |
 | 2026-12-08 | **First-release flow:** title screen (name, Create lobby, Join by 4-letter code or invite link, Practice vs bots); online **2v2 lobby** with team shuffle / click-to-move, Ready, host-only match settings (rounds to win 1/3/5, game length short/normal/long, team size, bot fill); host-authoritative online play over PeerJS (30 Hz snapshots, effects replayed on clients, bots fill empty slots, leavers replaced by bots, heartbeat); match ends at first to N rounds with a results box and back to lobby; HUD "FIRST TO N". Release build hides all debug (tuning panel, R/P/F1, `window.game`, saved presets); `?dev` brings them back. Esc opens a Resume / Leave menu. Controls box shows the last-used device online. See section 14. |
+| 2026-12-08 | **Published:** repo https://github.com/Robert-Drysdale/tiki-jam, live at https://robert-drysdale.github.io/tiki-jam/ (GitHub Pages from `main`, root). Redeploy = `git push`; bump `GAME_VERSION` in `src/lobby.js` first. Join over the live site tested between two tabs. |
 | 2026-12-08 | **Game renamed Hoop Tug → Tiki Jam** (page title, docs; saved-preset key now `tikiJam.config.v2`, so old dev presets reset). Title screen, room ids (`tikijam-CODE`) and the GitHub repo (`tiki-jam`) will use the new name. |
 | 2026-12-08 | **Darker steal zone reverted, corner AO added:** steal zone back to the faint white outline. New fake ambient-occlusion shadow under each hoop (soft radial dark patch clipped at the walls) darkens the arena corners. New `hoopAO` 0.35 and `hoopAORadius` 4.5 m in F1 > Hoops. |
 | 2026-12-08 | **Corner AO moved into the corner and made smaller:** the shadow now spreads from the arena corner itself (was centred under the hoop); `hoopAORadius` 4.5 → 3 m. |
